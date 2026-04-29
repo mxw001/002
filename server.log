@@ -1,0 +1,4 @@
+  File "C:\Users\ASUS\CodeBuddy\实践\restaurant-recommender\app.py", line 208
+    ('免费' if s['价格'] == 0 else f'\xa5{s['价格']}')
+                                               ^^^^^^
+SyntaxError: f-string: f-string: unmatched '['

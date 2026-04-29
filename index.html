@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>旅行地点推荐 - 智能问答系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: { DEFAULT: '#3B82F6', light: '#60A5FA', dark: '#2563EB' },
+                        secondary: '#10B981',
+                        accent: '#F59E0B'
+                    },
+                    fontFamily: { sans: ['"Noto Sans SC"', 'system-ui'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Noto Sans SC', system-ui, sans-serif; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #E8E8E8; border-radius: 3px; }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .animate-fade-up { animation: fadeUp 0.3s ease-out forwards; }
+        .animate-spin { animation: spin 1s linear infinite; }
+        .typing-dot { animation: typing 1.4s infinite; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-hover { transition: transform 0.2s, box-shadow 0.2s; }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.15); }
+        .modal-enter { animation: modalIn 0.25s ease-out; }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .review-card { transition: background 0.15s; }
+        .review-card:hover { background: #f9fafb; }
+
+    </style>
+</head>
+<body class="min-h-screen bg-gray-100">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 py-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-2xl font-bold mb-1">🗺️ 旅行地点推荐系统</h1>
+                    <p class="text-white/80 text-sm">高德地图 + 2443景点数据 + AI智能推荐</p>
+                </div>
+                <div class="flex gap-2">
+                    <span class="px-3 py-1 bg-white/20 rounded-full text-sm">🗺️ 地图展示</span>
+                    <span class="px-3 py-1 bg-white/20 rounded-full text-sm">🔍 POI搜索</span>
+                    <span class="px-3 py-1 bg-white/20 rounded-full text-sm">🤖 AI问答</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <!-- Search Bar -->
+        <div class="bg-white rounded-2xl shadow-lg p-4 mb-6">
+            <div class="flex flex-wrap gap-4 items-end">
+                <div class="w-48">
+                    <label class="block text-sm text-gray-600 mb-1">📍 城市</label>
+                    <input type="text" id="search-city" placeholder="如：上海"
+                        class="w-full px-4 py-2.5 bg-gray-100 rounded-lg border-2 border-transparent focus:border-primary focus:bg-white outline-none transition">
+                </div>
+                <div class="w-52">
+                    <label class="block text-sm text-gray-600 mb-1">🏷️ 景点分类</label>
+                    <select id="search-category" 
+                        class="w-full px-4 py-2.5 bg-gray-100 rounded-lg border-2 border-transparent focus:border-primary focus:bg-white outline-none transition cursor-pointer">
+                        <option value="">全部分类</option>
+                        <option value="自然风光">🏔️ 自然风光</option>
+                        <option value="人文古迹">🏛️ 人文古迹</option>
+                        <option value="博物馆展览">🏛️ 博物馆展览</option>
+                        <option value="主题乐园">🎢 主题乐园</option>
+                        <option value="公园广场">🌳 公园广场</option>
+                        <option value="购物美食">🛒 购物美食</option>
+                        <option value="其他景点">📍 其他景点</option>
+                    </select>
+                </div>
+                <div class="flex-1 min-w-[200px]">
+                    <label class="block text-sm text-gray-600 mb-1">🔍 搜索关键词</label>
+                    <input type="text" id="search-keywords" placeholder="输入景点名称..."
+                        class="w-full px-4 py-2.5 bg-gray-100 rounded-lg border-2 border-transparent focus:border-primary focus:bg-white outline-none transition">
+                </div>
+                <button onclick="performSearch()" class="px-6 py-2.5 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition flex items-center gap-2">
+                    <span>搜索</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Category Tags -->
+        <div id="category-tags" class="flex flex-wrap gap-2 mb-6">
+            <!-- 分类标签将动态加载 -->
+        </div>
+
+        <!-- Weather Card -->
+        <div id="weather-card" class="hidden bg-gradient-to-r from-blue-500 to-cyan-500 rounded-2xl shadow-lg p-4 mb-6">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="text-4xl" id="weather-icon">🌤️</div>
+                    <div>
+                        <p class="text-white/80 text-sm">当前天气</p>
+                        <p class="text-white text-2xl font-bold" id="weather-city">--</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <p class="text-white text-4xl font-bold" id="weather-temp">--°</p>
+                    <p class="text-white/80 text-sm" id="weather-desc">--</p>
+                    <p class="text-white/60 text-xs" id="weather-detail">--</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Two Column Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Left: Chat -->
+            <div class="bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col" style="height: 600px;">
+                <div class="bg-gradient-to-r from-primary to-blue-600 px-4 py-4 shrink-0">
+                    <h2 class="font-semibold text-white text-lg">💬 智能问答</h2>
+                    <p class="text-blue-100 text-xs mt-1">AI驱动的旅行助手</p>
+                </div>
+                
+                <!-- Chat Messages - 固定高度区域 -->
+                <div id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
+                    <div class="flex gap-3 animate-fade-up">
+                        <div class="w-10 h-10 bg-gradient-to-br from-primary to-blue-600 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0 shadow-md">AI</div>
+                        <div class="flex-1">
+                            <div class="bg-white rounded-2xl rounded-tl-none p-4 max-w-[85%] shadow-sm border border-gray-100">
+                                <p class="text-gray-800 font-medium">您好！我是您的旅行助手 👋</p>
+                                <p class="text-gray-500 text-sm mt-2">请告诉我：</p>
+                                <div class="mt-2 space-y-1">
+                                    <p class="text-sm text-gray-600 flex items-center gap-2"><span class="text-primary">•</span> 您想去哪个城市？</p>
+                                    <p class="text-sm text-gray-600 flex items-center gap-2"><span class="text-primary">•</span> 有什么特别偏好？</p>
+                                    <p class="text-sm text-gray-600 flex items-center gap-2"><span class="text-primary">•</span> 预算多少？是否只看免费景点？</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Quick Questions -->
+                <div class="px-4 py-3 border-t bg-white shrink-0">
+                    <p class="text-xs text-gray-400 mb-2 flex items-center gap-1">
+                        <span>⚡</span> 快捷问题：
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="askQuestion('上海有哪些好玩的地方？')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-primary rounded-full text-sm transition border border-blue-100">上海</button>
+                        <button onclick="askQuestion('北京旅游推荐')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-primary rounded-full text-sm transition border border-blue-100">北京</button>
+                        <button onclick="askQuestion('成都美食和景点推荐')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-primary rounded-full text-sm transition border border-blue-100">成都</button>
+                        <button onclick="askQuestion('杭州西湖附近有什么好玩的')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-primary rounded-full text-sm transition border border-blue-100">杭州</button>
+                    </div>
+                </div>
+                
+                <!-- Input -->
+                <div class="p-4 border-t bg-white shrink-0">
+                    <div class="flex gap-2">
+                        <input type="text" id="question-input" placeholder="输入您的问题..." 
+                            class="flex-1 px-4 py-3 bg-gray-100 rounded-xl border-2 border-transparent focus:border-primary focus:bg-white outline-none transition"
+                            onkeypress="if(event.key==='Enter')sendQuestion()">
+                        <button onclick="sendQuestion()" 
+                            class="px-6 py-3 bg-gradient-to-r from-primary to-blue-600 text-white font-medium rounded-xl hover:opacity-90 transition shadow-md">
+                            发送
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Spots List -->
+            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+                <div class="bg-gray-100 px-4 py-3 border-b flex justify-between items-center flex-wrap gap-2">
+                    <h2 class="font-semibold text-gray-700">🏛️ 景点列表</h2>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="spots-search" placeholder="搜索景点..." 
+                            class="px-3 py-1 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-primary w-32"
+                            oninput="filterSpots(this.value)">
+                        <span id="spots-count" class="text-sm text-gray-500">0 个景点</span>
+                    </div>
+                </div>
+                <div id="spots-container" class="h-[460px] overflow-y-auto p-4">
+                    <div class="text-center py-16 text-gray-400">
+                        <p class="text-5xl mb-3">🔍</p>
+                        <p>输入关键词搜索景点</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 评论详情弹窗 -->
+    <div id="review-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeModal()"></div>
+        <div class="modal-enter absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[95vw] max-w-3xl max-h-[85vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <!-- 头部 -->
+            <div class="bg-gradient-to-r from-primary to-blue-600 px-6 py-4 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-3">
+                    <div id="modal-image" class="w-12 h-12 rounded-lg overflow-hidden bg-white/20 flex items-center justify-center text-2xl text-white">📍</div>
+                    <div>
+                        <h2 id="modal-name" class="text-white font-bold text-lg"></h2>
+                        <p id="modal-meta" class="text-blue-100 text-xs"></p>
+                    </div>
+                </div>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white text-2xl w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/20 transition cursor-pointer">&times;</button>
+            </div>
+            <!-- 内容 -->
+            <div class="flex-1 overflow-y-auto">
+                <div id="modal-info" class="p-6 border-b"></div>
+                <div class="p-6">
+                    <h3 class="font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                        <span>💬</span> 网友真实评价
+                        <span id="modal-review-count" class="text-xs text-gray-400"></span>
+                    </h3>
+                    <div id="modal-reviews">
+                        <div class="text-center py-8 text-gray-400">
+                            <div class="w-8 h-8 mx-auto border-4 border-primary border-t-transparent rounded-full animate-spin mb-3"></div>
+                            <p class="text-sm">正在搜索真实评论...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 原文阅读弹窗 -->
+    <div id="article-modal" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeArticle()"></div>
+        <div class="modal-enter absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[95vw] max-w-4xl max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div class="bg-gray-100 px-6 py-3 flex justify-between items-center border-b shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="text-gray-500 shrink-0">📄</span>
+                    <h3 id="article-title" class="font-semibold text-gray-800 truncate"></h3>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="article-external-link" href="#" target="_blank" rel="noopener noreferrer"
+                       class="text-xs text-blue-500 hover:underline">新窗口打开</a>
+                    <button onclick="closeArticle()" class="text-gray-500 hover:text-gray-800 text-xl w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200 transition cursor-pointer">&times;</button>
+                </div>
+            </div>
+            <div id="article-body" class="flex-1 overflow-y-auto p-6"></div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-8 py-6 bg-gray-800 text-white text-center">
+        <p class="text-gray-400">旅行地点推荐系统 · 高德地图API + 阿里云通义千问API</p>
+    </footer>
+
+    <script>
+        // Global State
+        let allSpots = [];
+        let filteredSpots = [];
+        let _renderedSpots = [];
+        let currentWeather = null;
+        let categories = [];
+
+        // Load categories on page load
+        async function loadCategories() {
+            try {
+                const res = await fetch('/api/travel/categories');
+                const data = await res.json();
+                
+                if (data.success) {
+                    categories = data.data;
+                    renderCategoryTags();
+                }
+            } catch (e) {
+                console.error('Failed to load categories:', e);
+            }
+        }
+
+        // Render category tags
+        function renderCategoryTags() {
+            const container = document.getElementById('category-tags');
+            if (!categories.length) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            container.innerHTML = `
+                <span class="text-sm text-gray-500 mr-2 self-center">热门分类：</span>
+                ${categories.map(cat => `
+                    <button onclick="selectCategory('${cat.name}')" 
+                        class="category-tag px-3 py-1.5 bg-white border border-gray-200 rounded-full text-sm text-gray-600 hover:bg-primary hover:text-white hover:border-primary transition cursor-pointer"
+                        data-category="${cat.name}">
+                        ${cat.icon} ${cat.name} <span class="text-xs opacity-60">(${cat.count})</span>
+                    </button>
+                `).join('')}
+            `;
+        }
+
+        // Select category
+        function selectCategory(categoryName) {
+            const select = document.getElementById('search-category');
+            select.value = categoryName;
+            
+            // Highlight selected tag
+            document.querySelectorAll('.category-tag').forEach(tag => {
+                if (tag.dataset.category === categoryName) {
+                    tag.classList.add('bg-primary', 'text-white', 'border-primary');
+                    tag.classList.remove('bg-white', 'text-gray-600', 'border-gray-200');
+                } else {
+                    tag.classList.remove('bg-primary', 'text-white', 'border-primary');
+                    tag.classList.add('bg-white', 'text-gray-600', 'border-gray-200');
+                }
+            });
+            
+            performSearch();
+        }
+
+        // Filter spots (local search in list)
+        // 展开/折叠简介
+        function toggleIntro(element) {
+            const introText = element.previousElementSibling;
+            const fullIntro = decodeURIComponent(introText.dataset.full);
+            if (introText.dataset.expanded === 'true') {
+                // 折叠
+                introText.textContent = fullIntro.substring(0, 60) + '...';
+                introText.dataset.expanded = 'false';
+                element.textContent = '展开';
+            } else {
+                // 展开
+                introText.textContent = fullIntro;
+                introText.dataset.expanded = 'true';
+                element.textContent = '收起';
+            }
+        }
+
+        function filterSpots(keyword) {
+            keyword = keyword.toLowerCase().trim();
+            
+            if (!keyword) {
+                filteredSpots = [...allSpots];
+            } else {
+                filteredSpots = allSpots.filter(spot => {
+                    const name = (spot.name || spot['名称'] || '').toLowerCase();
+                    const address = (spot.address || spot['具体地址'] || '').toLowerCase();
+                    const city = (spot.city || spot['城市'] || '').toLowerCase();
+                    const category = (spot.category || spot['分类'] || '').toLowerCase();
+                    return name.includes(keyword) || address.includes(keyword) || city.includes(keyword) || category.includes(keyword);
+                });
+            }
+            
+            renderSpots(filteredSpots);
+        }
+        
+        // Highlight spot in list
+        function highlightSpot(name) {
+            const items = document.querySelectorAll('#spots-container .spot-item');
+            items.forEach(item => {
+                if (item.dataset.name === name) {
+                    item.classList.add('ring-2', 'ring-primary');
+                    item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    setTimeout(() => {
+                        item.classList.remove('ring-2', 'ring-primary');
+                    }, 2000);
+                }
+            });
+        }
+
+        // Perform search
+        async function performSearch() {
+            const keywords = document.getElementById('search-keywords').value.trim();
+            const city = document.getElementById('search-city').value.trim();
+            const category = document.getElementById('search-category').value;
+            
+            // 显示加载状态
+            document.getElementById('spots-container').innerHTML = `
+                <div class="flex items-center justify-center h-full">
+                    <div class="text-center">
+                        <div class="w-10 h-10 mx-auto border-4 border-primary border-t-transparent rounded-full animate-spin mb-4"></div>
+                        <p class="text-gray-500">加载景点中...</p>
+                    </div>
+                </div>
+            `;
+            
+            try {
+                // 使用本地景点数据API
+                const params = new URLSearchParams();
+                if (city) params.append('city', city);
+                if (keywords) params.append('keyword', keywords);
+                if (category) params.append('category', category);
+                params.append('limit', 50);
+                
+                const res = await fetch(`/api/travel/spots?${params.toString()}`);
+                const data = await res.json();
+                
+                if (data.success && data.data && data.data.length > 0) {
+                    // 直接使用API返回的数据（已经是中文键名）
+                    allSpots = data.data;
+                    filteredSpots = data.data;
+                    
+                    // 清除列表搜索框
+                    document.getElementById('spots-search').value = '';
+                    
+                    renderSpots(filteredSpots);
+                    
+                    // 异步加载图片（不阻塞渲染）
+                    loadSpotImages(data.data);
+
+                    // 显示数据来源提示
+                    const localCnt = data.local_count || 0;
+                    const amapCnt = data.amap_count || 0;
+                    let srcTip = '';
+                    if (amapCnt > 0 && localCnt > 0) {
+                        srcTip = ` (本地${localCnt} + 高德${amapCnt})`;
+                    } else if (amapCnt > 0) {
+                        srcTip = ` (高德API)`;
+                    }
+                    document.getElementById('spots-count').textContent = `${data.total} 个景点${srcTip}`;
+
+                    // Load weather if city is specified
+                    if (city) {
+                        loadWeather(city);
+                    }
+                } else {
+                    allSpots = [];
+                    filteredSpots = [];
+                    document.getElementById('spots-container').innerHTML = `
+                        <div class="text-center py-16 text-gray-400">
+                            <p class="text-5xl mb-3">😢</p>
+                            <p>未找到相关景点</p>
+                            <p class="text-sm mt-2">试试输入城市名，如"上海"</p>
+                        </div>
+                    `;
+                    document.getElementById('spots-count').textContent = '0 个景点';
+                }
+            } catch (e) {
+                console.error('Search error:', e);
+                document.getElementById('spots-container').innerHTML = `
+                    <div class="text-center py-16 text-red-400">
+                        <p class="text-5xl mb-3">❌</p>
+                        <p>加载失败: ${e.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Render spots
+        function renderSpots(spots) {
+            _renderedSpots = spots;
+            const container = document.getElementById('spots-container');
+            const totalCount = allSpots.length;
+            const filteredCount = spots.length;
+            
+            if (filteredCount === totalCount) {
+                document.getElementById('spots-count').textContent = `${filteredCount} 个景点`;
+            } else {
+                document.getElementById('spots-count').textContent = `${filteredCount}/${totalCount} 个景点`;
+            }
+            
+            if (spots.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-16 text-gray-400">
+                        <p class="text-5xl mb-3">🔍</p>
+                        <p>未找到匹配的景点</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = spots.map((spot, i) => {
+                // 支持中英文键名
+                const name = spot['名称'] || spot.name || '未知';
+                const address = spot['具体地址'] || spot.address || '地址未知';
+                const city = spot['城市'] || spot.city || '';
+                const region = spot['省/市/区'] || spot.region || '';
+                const rating = spot['评分'] || spot.rating || 0;
+                const starLevel = spot['星级'] || spot.starLevel || '';
+                const price = spot['价格'] || spot.price || 0;
+                const intro = spot['简介'] || spot.intro || '';
+                const category = spot['分类'] || spot.category || '其他景点';
+                const categoryIcon = spot['分类图标'] || spot.categoryIcon || '📍';
+                const imageUrl = spot['图片'] || spot.image || '';
+                
+                // 显示具体价格 - 修复：显示¥0/待定而不是免费
+                let priceDisplay = '¥0/待定';
+                if (price !== undefined && price !== null && price !== '') {
+                    const numPrice = typeof price === 'number' ? price : parseFloat(String(price).replace(/[^0-9.]/g, ''));
+                    if (!isNaN(numPrice) && numPrice > 0) {
+                        priceDisplay = `¥${numPrice}`;
+                    }
+                }
+                
+                // 显示评分（保留1位小数）
+                const ratingDisplay = rating && rating > 0 ? Number(rating).toFixed(1) : '';
+                
+                // 显示星级
+                const starDisplay = starLevel && starLevel !== 'nan' ? starLevel : '';
+
+                // 图片HTML
+                const imageHtml = imageUrl ?
+                    `<div class="w-20 h-20 rounded-lg overflow-hidden shrink-0 ml-3">
+                        <img src="${imageUrl}" alt="${name}"
+                             class="w-full h-full object-cover"
+                             onerror="this.parentElement.innerHTML='<div class=\\'w-full h-full bg-gray-200 flex items-center justify-center text-2xl\\'>📷</div>'">
+                    </div>` :
+                    `<div class="w-20 h-20 rounded-lg bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center shrink-0 ml-3 img-placeholder">
+                        <span class="text-2xl">${categoryIcon}</span>
+                    </div>`;
+                
+                return `
+                <div class="spot-item bg-gray-50 rounded-xl p-4 mb-3 card-hover animate-fade-up cursor-pointer"
+                     style="animation-delay: ${i * 30}ms" data-name="${name}"
+                     onclick="showSpotDetailByIndex(${i})">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-bold shrink-0">${i + 1}</span>
+                                <h3 class="font-semibold text-gray-800">${name}</h3>
+                                ${starDisplay ? `<span class="text-xs text-amber-500">${starDisplay}</span>` : ''}
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">📍 ${city}${region ? ' · ' + region : ''}</p>
+                            <p class="text-xs text-gray-500">${String(address).substring(0, 40)}${String(address).length > 40 ? '...' : ''}</p>
+                            <p class="text-xs mt-1 flex items-center gap-1">
+                                <span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">${categoryIcon} ${category}</span>
+                            </p>
+                            ${intro && intro !== 'nan' && String(intro).toLowerCase() !== 'nan' ? `
+                            <p class="text-xs text-gray-400 mt-1 intro-text" data-full="${encodeURIComponent(intro)}">${intro.length > 60 ? intro.substring(0, 60) + '...' : intro}</p>
+                            ${intro.length > 60 ? `<span class="text-xs text-blue-500 cursor-pointer hover:text-blue-700" onclick="toggleIntro(this)">展开</span>` : ''}
+                            ` : ''}
+                        </div>
+                        <div class="flex items-start">
+                            ${imageHtml}
+                            <div class="text-right ml-3 shrink-0">
+                                ${ratingDisplay ? `<div class="flex items-center gap-1"><span class="text-lg font-bold text-primary">${ratingDisplay}</span><span class="text-gray-400 text-xs">分</span></div>` : ''}
+                                <p class="text-sm font-medium text-gray-700">${priceDisplay}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `}).join('');
+        }
+
+        // Send question
+        async function sendQuestion() {
+            const input = document.getElementById('question-input');
+            const question = input.value.trim();
+            if (!question) return;
+
+            addMessage('user', question);
+            input.value = '';
+            addLoadingMessage();
+
+            try {
+                const res = await fetch('/api/travel/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question })
+                });
+                const data = await res.json();
+
+                removeLoadingMessage();
+
+                if (data.success) {
+                    addMessage('ai', data.answer);
+                    
+                    // Auto search based on question
+                    autoSearchFromQuestion(question);
+                } else {
+                    addMessage('ai', '抱歉，' + data.error);
+                }
+            } catch (e) {
+                removeLoadingMessage();
+                addMessage('ai', '网络错误，请重试');
+            }
+        }
+
+        // Auto search from question
+        let cityListCache = null;
+        async function autoSearchFromQuestion(question) {
+            const q = question.toLowerCase();
+
+            // 动态获取城市列表（带缓存）
+            if (!cityListCache) {
+                try {
+                    const res = await fetch('/api/travel/cities');
+                    const data = await res.json();
+                    if (data.success) cityListCache = data.data;
+                } catch { cityListCache = []; }
+            }
+
+            // 按城市名长度降序匹配（优先匹配"乌鲁木齐"而非"乌"）
+            let city = null;
+            const sorted = [...(cityListCache || [])].sort((a, b) => b.length - a.length);
+            for (const c of sorted) {
+                if (c && q.includes(c)) { city = c; break; }
+            }
+
+            if (city) document.getElementById('search-city').value = city;
+
+            // 提取分类
+            const categoryMap = {
+                '博物馆': '博物馆展览', '游乐场': '主题乐园', '乐园': '主题乐园',
+                '公园': '公园广场', '寺庙': '人文古迹', '古镇': '人文古迹',
+                '古城': '人文古迹', '海滩': '自然风光', '海边': '自然风光',
+                '沙滩': '自然风光', '海岛': '自然风光', '购物': '购物美食', '美食': '购物美食',
+                '山': '自然风光', '湖': '自然风光'
+            };
+            for (const [kw, cat] of Object.entries(categoryMap)) {
+                if (q.includes(kw)) { selectCategory(cat); return; }
+            }
+
+            // 提取关键词
+            const kwMap = [['美食','美食'],['海滩','海滩'],['海边','海滩'],['古镇','古镇'],
+                           ['寺庙','寺庙'],['公园','公园'],['博物馆','博物馆'],['自然','自然风光'],
+                           ['亲子','乐园'],['孩子','乐园'],['山','山'],['湖','湖']];
+            let keywords = '';
+            for (const [k, v] of kwMap) {
+                if (q.includes(k)) { keywords = v; break; }
+            }
+            if (!keywords && city) keywords = '景点';
+
+            if (keywords) document.getElementById('search-keywords').value = keywords;
+            if (city || keywords) await performSearch();
+        }
+
+        // Quick question
+        function askQuestion(question) {
+            document.getElementById('question-input').value = question;
+            sendQuestion();
+        }
+
+        // Add message to chat
+        function addMessage(role, content) {
+            const container = document.getElementById('chat-container');
+            const isUser = role === 'user';
+            
+            const html = `
+                <div class="flex gap-3 animate-fade-up ${isUser ? 'flex-row-reverse' : ''}">
+                    <div class="w-8 h-8 ${isUser ? 'bg-secondary' : 'bg-primary'} rounded-full flex items-center justify-center text-white text-sm shrink-0">
+                        ${isUser ? '我' : 'AI'}
+                    </div>
+                    <div class="${isUser ? 'text-right' : ''} flex-1">
+                        <div class="${isUser ? 'bg-secondary text-white rounded-2xl rounded-tr-none' : 'bg-gray-100 rounded-2xl rounded-tl-none'} p-4 max-w-[90%] inline-block max-h-[200px] overflow-y-auto">
+                            <p class="whitespace-pre-wrap text-sm">${content}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Add loading message
+        function addLoadingMessage() {
+            const container = document.getElementById('chat-container');
+            container.insertAdjacentHTML('beforeend', `
+                <div class="flex gap-3" id="loading-msg">
+                    <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white text-sm shrink-0">AI</div>
+                    <div class="bg-gray-100 rounded-2xl rounded-tl-none p-4">
+                        <div class="flex gap-1">
+                            <span class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></span>
+                            <span class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></span>
+                            <span class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></span>
+                        </div>
+                    </div>
+                </div>
+            `);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Remove loading message
+        function removeLoadingMessage() {
+            const loading = document.getElementById('loading-msg');
+            if (loading) loading.remove();
+        }
+
+        // Load weather
+        async function loadWeather(city) {
+            try {
+                const res = await fetch(`/api/travel/weather?city=${encodeURIComponent(city)}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    currentWeather = data.data;
+                    const card = document.getElementById('weather-card');
+                    card.classList.remove('hidden');
+                    
+                    // Set weather icon based on weather type
+                    const weather = data.data.weather || '';
+                    let icon = '🌤️';
+                    if (weather.includes('晴')) icon = '☀️';
+                    else if (weather.includes('阴')) icon = '☁️';
+                    else if (weather.includes('雨')) icon = '🌧️';
+                    else if (weather.includes('雪')) icon = '❄️';
+                    else if (weather.includes('雾')) icon = '🌫️';
+                    else if (weather.includes('雷')) icon = '⛈️';
+                    else if (weather.includes('多云')) icon = '⛅';
+                    
+                    document.getElementById('weather-icon').textContent = icon;
+                    document.getElementById('weather-city').textContent = data.data.city;
+                    document.getElementById('weather-desc').textContent = weather;
+                    document.getElementById('weather-temp').textContent = data.data.temperature + '°';
+                    document.getElementById('weather-detail').textContent = `${data.data.wind} · 湿度${data.data.humidity}%`;
+                } else {
+                    // Weather API may fail, hide the card
+                    document.getElementById('weather-card').classList.add('hidden');
+                }
+            } catch (e) {
+                console.error('Failed to load weather:', e);
+                document.getElementById('weather-card').classList.add('hidden');
+            }
+        }
+
+        // 异步加载景点图片
+        async function loadSpotImages(spots) {
+            try {
+                const names = spots.slice(0, 20).map(s => s['名称'] || s.name || '');
+                const cities = spots.slice(0, 20).map(s => s['城市'] || s.city || '');
+                const validNames = names.filter(n => n);
+                if (!validNames.length) return;
+
+                const res = await fetch('/api/travel/spots/images?' + new URLSearchParams({
+                    names: JSON.stringify(validNames),
+                    cities: JSON.stringify(cities)
+                }));
+                const data = await res.json();
+                if (!data.success) return;
+
+                const imgMap = data.data;
+                // 更新已有卡片中的图片
+                spots.forEach((spot, idx) => {
+                    if (idx >= 20) return;
+                    const name = spot['名称'] || spot.name || '';
+                    const url = imgMap[name];
+                    if (!url) return;
+                    spot['图片'] = url;
+                    // 更新DOM
+                    const item = document.querySelector(`#spots-container .spot-item[data-name="${name}"]`);
+                    if (item) {
+                        const imgWrap = item.querySelector('.img-placeholder');
+                        if (imgWrap) {
+                            const categoryIcon = spot['分类图标'] || spot.categoryIcon || '📍';
+                            imgWrap.outerHTML = `<div class="w-20 h-20 rounded-lg overflow-hidden shrink-0 ml-3">
+                                <img src="${url}" alt="${name}" class="w-full h-full object-cover"
+                                     onerror="this.parentElement.innerHTML='<div class=\\'w-full h-full bg-gray-200 flex items-center justify-center text-2xl\\'>📷</div>'">
+                            </div>`;
+                        }
+                    }
+                });
+            } catch (e) {
+                // 图片加载失败不影响景点列表
+            }
+        }
+
+        // Initialize
+        window.onload = () => {
+            loadCategories();
+            performSearch();
+        };
+
+        // ==================== 评论弹窗 ====================
+
+        function showSpotDetailByIndex(index) {
+            const spot = _renderedSpots[index];
+            if (spot) showSpotDetail(spot);
+        }
+
+        function showSpotDetail(spot) {
+            const name = spot['名称'] || spot.name || '未知';
+            const city = spot['城市'] || spot.city || '';
+            const address = spot['具体地址'] || spot.address || '';
+            const rating = spot['评分'] || spot.rating || 0;
+            const price = spot['价格'] || spot.price || 0;
+            const intro = spot['简介'] || spot.intro || '';
+            const category = spot['分类'] || spot.category || '';
+            const categoryIcon = spot['分类图标'] || spot.categoryIcon || '📍';
+            const imageUrl = spot['图片'] || spot.image || '';
+            const region = spot['省/市/区'] || spot.region || '';
+            const star = spot['星级'] || spot.starLevel || '';
+
+            document.getElementById('modal-name').textContent = name;
+
+            const ratingText = rating > 0 ? `${Number(rating).toFixed(1)}分` : '';
+            let priceDisplay = '¥0/待定';
+            if (price > 0) priceDisplay = `¥${price}`;
+            const metaParts = [categoryIcon, category, ratingText, priceDisplay, star].filter(Boolean);
+            document.getElementById('modal-meta').textContent = metaParts.join(' · ');
+
+            const imgEl = document.getElementById('modal-image');
+            if (imageUrl) {
+                imgEl.innerHTML = `<img src="${imageUrl}" class="w-full h-full object-cover" onerror="this.outerHTML='<span class=\\'text-2xl\\'>${categoryIcon}</span>'">`;
+            } else {
+                imgEl.innerHTML = `<span class="text-2xl">${categoryIcon}</span>`;
+            }
+
+            const infoParts = [`<p class="text-gray-600">📍 ${city}${region ? ' · ' + region : ''} ${address}</p>`];
+            if (intro && intro !== 'nan' && String(intro).toLowerCase() !== 'nan') {
+                infoParts.push(`<p class="text-gray-500 text-sm leading-relaxed mt-2">${intro}</p>`);
+            }
+            document.getElementById('modal-info').innerHTML = infoParts.join('');
+
+            document.getElementById('modal-reviews').innerHTML = `
+                <div class="text-center py-8 text-gray-400">
+                    <div class="w-8 h-8 mx-auto border-4 border-primary border-t-transparent rounded-full animate-spin mb-3"></div>
+                    <p class="text-sm">正在搜索真实评论...</p>
+                </div>`;
+            document.getElementById('modal-review-count').textContent = '';
+
+            document.getElementById('review-modal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+
+            loadReviews(name, city);
+        }
+
+        async function loadReviews(name, city) {
+            try {
+                const params = new URLSearchParams();
+                params.append('name', name);
+                if (city) params.append('city', city);
+
+                const res = await fetch(`/api/travel/reviews?${params.toString()}`);
+                const data = await res.json();
+
+                const container = document.getElementById('modal-reviews');
+                const countEl = document.getElementById('modal-review-count');
+
+                if (data.success && data.data.reviews.length > 0) {
+                    countEl.textContent = `(已筛选${data.data.total}条最相关评价)`;
+                    container.innerHTML = data.data.reviews.map((r, idx) => {
+                        let host = '';
+                        try { host = (r.source_url || r.url || '').replace(/^https?:\/\//, '').split('/')[0]; } catch {}
+                        const user = r.user || '网友';
+                        const score = r.score || '';
+                        const date = r.date || '';
+                        const title = r.title || '';
+                        const content = r.content || r.snippet || '';
+                        const sourceUrl = r.source_url || r.url || '';
+
+                        return `
+                        <div class="review-card bg-gray-50 rounded-xl p-4 mb-3" style="animation: fadeUp 0.3s ease-out ${idx * 50}ms both">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-6 h-6 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white text-[10px] font-bold">${user[0] || '?'}</div>
+                                    <span class="text-sm font-medium text-gray-700">${user}</span>
+                                    <span class="px-2 py-0.5 ${r.source === '携程' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'} text-xs rounded-full font-medium">${r.source || '网页'}</span>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-gray-400">
+                                    ${score ? `<span class="text-amber-500 font-medium">${score}</span>` : ''}
+                                    ${date ? `<span>${date}</span>` : ''}
+                                </div>
+                            </div>
+                            ${title ? `<p class="text-xs font-medium text-gray-500 mb-1">${title}</p>` : ''}
+                            <p class="text-sm text-gray-600 leading-relaxed">${content}</p>
+                            ${sourceUrl ? `<button onclick="showArticle('${encodeURIComponent(sourceUrl)}')" class="inline-block mt-2 text-xs text-blue-500 hover:underline cursor-pointer">查看原文 →</button>` : ''}
+                        </div>`;
+                    }).join('');
+                } else {
+                    container.innerHTML = `
+                        <div class="text-center py-8 text-gray-400">
+                            <p class="text-4xl mb-2">🔍</p>
+                            <p class="text-sm">暂未找到相关评论</p>
+                            <a href="https://cn.bing.com/search?q=${encodeURIComponent(name + ' 游客评价')}" target="_blank" class="text-xs text-blue-500 hover:underline mt-1 inline-block">去Bing搜索 →</a>
+                        </div>`;
+                }
+            } catch (e) {
+                document.getElementById('modal-reviews').innerHTML = `
+                    <div class="text-center py-8 text-red-400">
+                        <p class="text-4xl mb-2">❌</p>
+                        <p class="text-sm">评论加载失败</p>
+                    </div>`;
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('review-modal').classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        async function showArticle(encodedUrl) {
+            const url = decodeURIComponent(encodedUrl);
+            const modal = document.getElementById('article-modal');
+            document.getElementById('article-title').textContent = '加载中...';
+            document.getElementById('article-body').innerHTML = `
+                <div class="flex items-center justify-center py-16 text-gray-400">
+                    <div class="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mr-3"></div>
+                    <p class="text-sm">正在抓取页面内容...</p>
+                </div>`;
+            document.getElementById('article-external-link').href = url;
+            modal.classList.remove('hidden');
+
+            try {
+                const res = await fetch(`/api/travel/fetch-page?url=${encodeURIComponent(url)}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    document.getElementById('article-title').textContent = data.data.title || '原文内容';
+                    const paras = data.data.paragraphs || [];
+                    if (paras.length > 0) {
+                        document.getElementById('article-body').innerHTML = paras.map(p => {
+                            if (p.tag === 'h1') return `<h1 class="text-xl font-bold text-gray-800 mt-6 mb-2">${p.text}</h1>`;
+                            if (p.tag === 'h2') return `<h2 class="text-lg font-semibold text-gray-800 mt-5 mb-2">${p.text}</h2>`;
+                            if (p.tag === 'h3') return `<h3 class="text-base font-semibold text-gray-700 mt-4 mb-1">${p.text}</h3>`;
+                            return `<p class="text-sm text-gray-600 leading-relaxed mb-3">${p.text}</p>`;
+                        }).join('');
+                    } else {
+                        document.getElementById('article-body').innerHTML = `
+                            <div class="text-center py-8 text-gray-400">
+                                <p>未能提取到有效正文内容</p>
+                            </div>`;
+                    }
+                } else {
+                    document.getElementById('article-title').textContent = '加载失败';
+                    document.getElementById('article-body').innerHTML = `
+                        <div class="text-center py-8 text-gray-400">
+                            <p class="text-sm">${data.error || '抓取失败'}</p>
+                        </div>`;
+                }
+            } catch (e) {
+                document.getElementById('article-title').textContent = '网络错误';
+                document.getElementById('article-body').innerHTML = `
+                    <div class="text-center py-8 text-red-400">
+                        <p class="text-sm">加载失败: ${e.message}</p>
+                    </div>`;
+            }
+        }
+
+        function closeArticle() {
+            document.getElementById('article-modal').classList.add('hidden');
+        }
+
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeArticle(); closeModal(); });
+    </script>
+</body>
+</html>
